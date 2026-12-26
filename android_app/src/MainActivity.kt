@@ -3,8 +3,10 @@ package com.vijay.jarvis
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -22,6 +24,13 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var startBtn: Button
     private var isActive = false
+
+    private val statusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val msg = intent?.getStringExtra("status") ?: return
+            statusText.text = msg
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +93,17 @@ class MainActivity : Activity() {
         setContentView(root)
         updateUi(wakeName)
         requestPermissionsIfNeeded()
+        val filter = IntentFilter("com.vijay.jarvis.STATUS")
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(statusReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(statusReceiver, filter)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        unregisterReceiver(statusReceiver)
     }
 
     private fun toggleService() {

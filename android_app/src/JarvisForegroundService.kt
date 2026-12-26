@@ -33,6 +33,7 @@ class JarvisForegroundService : Service() {
     private var tts: TextToSpeech? = null
     private var pendingContacts: List<ContactMatch> = emptyList()
     private var awaitingPin = false
+    private var awaitingCommand = false
     private lateinit var memory: AuraLearningMemory
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -112,7 +113,17 @@ class JarvisForegroundService : Service() {
         }, 400)
     }
 
+    private fun broadcastStatus(msg: String) {
+        val intent = Intent("com.vijay.jarvis.STATUS").apply {
+            putExtra("status", msg)
+            setPackage(packageName)
+        }
+        sendBroadcast(intent)
+    }
+
     private fun handleSpokenText(spoken: String) {
+        if (spoken.isBlank()) return
+        broadcastStatus("Heard: \"$spoken\"")
         val lower = spoken.lowercase().trim()
         val wake = wakeName.lowercase()
 
@@ -138,13 +149,21 @@ class JarvisForegroundService : Service() {
             }
         }
 
-        if (lower.contains("hey $wake") || lower.contains("ok $wake")) {
-            playBeep()
+        val hasWake = lower.contains("hey $wake") || lower.contains("ok $wake")
+        if (hasWake || awaitingCommand) {
+            if (hasWake) playBeep()
             val command = lower
                 .replace("hey $wake", "")
                 .replace("ok $wake", "")
                 .replace(Regex("^(can you|could you|please|will you)\\s+"), "")
                 .trim(' ', '.', ',', '?', '!')
+            if (command.isEmpty()) {
+                awaitingCommand = true
+                broadcastStatus("Listening for command...")
+                speak("Yes?")
+                return
+            }
+            awaitingCommand = false
             if (command.startsWith("open ")) {
                 val target = command.removePrefix("open ").trim()
                 if (target.startsWith("the chat of ") || target.startsWith("chat of ")) {
@@ -158,14 +177,14 @@ class JarvisForegroundService : Service() {
                         ?: openAppFallback(resolved)
                     if (!ok) {
                         memory.logFailure(command, "APP_NOT_FOUND: $resolved")
+                        broadcastStatus("App not found: $target")
                         speak("I could not find $target")
                     } else {
+                        broadcastStatus("Opened $target")
                         mainHandler.postDelayed({
                             if (JarvisAccessibilityService.instance?.hasPinScreen() == true) {
                                 awaitingPin = true
                                 speak("What is the password?")
-                            } else {
-                                speak("What should I do now?")
                             }
                         }, 600)
                     }
