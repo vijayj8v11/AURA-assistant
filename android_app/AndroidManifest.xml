@@ -10,8 +10,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:allowBackup="true"
-        android:label="Jarvis">
+        android:allowBackup="false"
+        android:label="AURA">
 
         <activity
             android:name=".MainActivity"
