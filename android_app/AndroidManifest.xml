@@ -11,6 +11,7 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="AURA">
 
         <activity
