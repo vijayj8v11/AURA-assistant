@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,3 +34,10 @@ jobs:
         with:
           name: aura-debug-apk
           path: android_app/build/outputs/apk/debug/*.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: AURA v1.0.${{ github.run_number }}
+          files: android_app/build/outputs/apk/debug/*.apk
