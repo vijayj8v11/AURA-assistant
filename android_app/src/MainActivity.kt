@@ -7,11 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -28,11 +30,12 @@ class MainActivity : Activity() {
         isActive = prefs.getBoolean("is_active", false)
         val wakeName = prefs.getString("wake_name", "Jarvis") ?: "Jarvis"
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0B1120"))
-            setPadding(48, 48, 48, 48)
+        val density = resources.displayMetrics.density
+        val orbSize = (170 * density).toInt()
+
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#050816"))
+            setPadding((24 * density).toInt(), (48 * density).toInt(), (24 * density).toInt(), (40 * density).toInt())
         }
 
         statusText = TextView(this).apply {
@@ -40,27 +43,45 @@ class MainActivity : Activity() {
             setTextColor(Color.parseColor("#94A3B8"))
             gravity = Gravity.CENTER
         }
+        val statusParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        )
+        root.addView(statusText, statusParams)
 
         startBtn = Button(this).apply {
             textSize = 20f
+            isAllCaps = true
             setTextColor(Color.WHITE)
-            setPadding(64, 64, 64, 64)
             setOnClickListener { toggleService() }
         }
+        val orbParams = FrameLayout.LayoutParams(orbSize, orbSize, Gravity.CENTER)
+        root.addView(startBtn, orbParams)
 
+        val settingsBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f
+            setColor(Color.TRANSPARENT)
+            setStroke((1.5f * density).toInt(), Color.parseColor("#334155"))
+        }
         val settingsBtn = Button(this).apply {
             text = "Settings"
             textSize = 14f
+            isAllCaps = false
             setTextColor(Color.parseColor("#CBD5E1"))
-            setBackgroundColor(Color.TRANSPARENT)
+            background = settingsBg
+            setPadding((24 * density).toInt(), (10 * density).toInt(), (24 * density).toInt(), (10 * density).toInt())
             setOnClickListener { showSettingsDialog() }
         }
+        val settingsParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        )
+        root.addView(settingsBtn, settingsParams)
 
-        root.addView(statusText)
-        root.addView(startBtn)
-        root.addView(settingsBtn)
         setContentView(root)
-
         updateUi(wakeName)
         requestPermissionsIfNeeded()
     }
@@ -86,13 +107,22 @@ class MainActivity : Activity() {
     }
 
     private fun updateUi(wakeName: String) {
+        val orbDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            if (isActive) {
+                colors = intArrayOf(Color.parseColor("#34D399"), Color.parseColor("#059669"))
+            } else {
+                colors = intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#0284C7"))
+            }
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = 220f
+        }
+        startBtn.background = orbDrawable
         if (isActive) {
             startBtn.text = "ACTIVE"
-            startBtn.setBackgroundColor(Color.parseColor("#059669"))
             statusText.text = "Listening for \"Hey $wakeName\"..."
         } else {
             startBtn.text = "START"
-            startBtn.setBackgroundColor(Color.parseColor("#0284C7"))
             statusText.text = "Tap Start to activate"
         }
     }
@@ -119,6 +149,12 @@ class MainActivity : Activity() {
             val needed = mutableListOf<String>()
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 needed.add(Manifest.permission.RECORD_AUDIO)
+            }
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_CONTACTS)
+            }
+            if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.CALL_PHONE)
             }
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
