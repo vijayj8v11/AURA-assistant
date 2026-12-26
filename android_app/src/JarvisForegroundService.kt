@@ -80,7 +80,9 @@ class JarvisForegroundService : Service() {
                     override fun onEvent(eventType: Int, params: Bundle?) {}
 
                     override fun onError(error: Int) {
-                        if (isRunning) restartListening()
+                        if (isRunning) {
+                            mainHandler.postDelayed({ restartListening() }, 1500)
+                        }
                     }
 
                     override fun onResults(results: Bundle?) {
@@ -97,12 +99,17 @@ class JarvisForegroundService : Service() {
 
     private fun restartListening() {
         if (!isRunning) return
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
         speechRecognizer?.startListening(intent)
+        mainHandler.postDelayed({
+            am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0)
+        }, 400)
     }
 
     private fun handleSpokenText(spoken: String) {
@@ -136,7 +143,8 @@ class JarvisForegroundService : Service() {
             val command = lower
                 .replace("hey $wake", "")
                 .replace("ok $wake", "")
-                .trim()
+                .replace(Regex("^(can you|could you|please|will you)\\s+"), "")
+                .trim(' ', '.', ',', '?', '!')
             if (command.startsWith("open ")) {
                 val target = command.removePrefix("open ").trim()
                 if (target.startsWith("the chat of ") || target.startsWith("chat of ")) {
@@ -146,7 +154,8 @@ class JarvisForegroundService : Service() {
                     JarvisAccessibilityService.instance?.clickByText("Updates")
                 } else {
                     val resolved = memory.resolveAlias(target)
-                    val ok = JarvisAccessibilityService.instance?.openAppByName(resolved) ?: false
+                    val ok = JarvisAccessibilityService.instance?.openAppByName(resolved)
+                        ?: openAppFallback(resolved)
                     if (!ok) {
                         memory.logFailure(command, "APP_NOT_FOUND: $resolved")
                         speak("I could not find $target")
@@ -209,6 +218,21 @@ class JarvisForegroundService : Service() {
 
     private fun speak(text: String) {
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_tts")
+    }
+
+    private fun openAppFallback(appName: String): Boolean {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        val apps = pm.queryIntentActivities(intent, 0)
+        val match = apps.firstOrNull {
+            it.loadLabel(pm).toString().equals(appName, ignoreCase = true)
+        } ?: apps.firstOrNull {
+            it.loadLabel(pm).toString().contains(appName, ignoreCase = true)
+        } ?: return false
+        val launch = pm.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(launch)
+        return true
     }
 
     private fun playBeep() {
